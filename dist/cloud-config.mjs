@@ -1,6 +1,1 @@
-// Publishable configuration for the dedicated Ozon project.
-export const CLOUD = {
-  url:'https://lrlgzteywyxazhyrntwn.supabase.co',
-  key:'sb_publishable_TB15iQB5E8Hvezvb0ABT8A_DV4mqqLb',
-  bot:''
-};
+export const CLOUD={"url": "https://omgsdjlvuaxxvhyhbyqk.supabase.co", "key": "sb_publishable_ucJydsqrRSWNzJhCYu_NCQ_rmXKtooI", "bot": "OzonRab_bot"};
