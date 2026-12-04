@@ -1,7 +1,7 @@
 import {defaults,TODAY,valid,validCycleLength,RATE,dayStatus,statuses,money,shiftMonth,monthDays,summary,displayDate,toDate} from './model.mjs';
 import {cloudEnabled,getSession,cloudLogin,cloudLogout,cloudMonth,cloudSetDay,cloudSetConfig,cloudLink} from './cloud.mjs';
 import {latestRequest, watchCalendar} from './calendar-refresh.mjs';
-import {authFlow, MIN_PASSWORD_LENGTH} from './auth-flow.mjs';
+import {authFlow, loginAddress, MIN_PASSWORD_LENGTH} from './auth-flow.mjs';
 import {request,acceptSession,putSession} from './cloud.mjs';
 const $=id=>document.getElementById(id);
 const today=TODAY(), dateOpt={weekday:'long',day:'numeric',month:'long'};
@@ -145,12 +145,12 @@ $('export').onclick=()=>{
   const a=document.createElement('a');a.href=u;a.download='ozon-'+month+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
 };
 if(cloudEnabled){
-  const registration=authFlow({request,accept:acceptSession,storage:sessionStorage});
+  const registration=authFlow({request,accept:acceptSession});
   const area=document.createElement('section');area.className='quick';
   area.innerHTML='<div><strong>Общий календарь</strong><p id="cloudLabel"></p></div><div class="cloudbuttons"><button id="linkBtn" type="button" class="quiet" hidden>Telegram</button><button id="logoutBtn" type="button" class="quiet" hidden>Выйти</button></div>';
   $('export').closest('footer').before(area);
   const auth=document.createElement('dialog');auth.id='authDialog';
-  auth.innerHTML='<form class="dialogbox"><div class="dhead"><h2 id="authTitle">Вход в календарь</h2><button type="button" id="closeAuth" class="quiet close" aria-label="Закрыть">×</button></div><label>Почта<input type="email" autocomplete="username" required></label><label>Пароль<input type="password" autocomplete="current-password" required maxlength="128"></label><p id="authReceipt" class="auth-receipt" role="status" hidden></p><p id="authInfo" role="status">Локальные записи не переносятся автоматически.</p><button id="authSubmit">Войти</button></form>';
+  auth.innerHTML='<form class="dialogbox"><div class="dhead"><h2 id="authTitle">Вход в календарь</h2><button type="button" id="closeAuth" class="quiet close" aria-label="Закрыть">×</button></div><label>Логин<input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Пароль<input type="password" autocomplete="current-password" required maxlength="128"></label><p id="authInfo" role="status">Локальные записи не переносятся автоматически.</p><button id="authSubmit">Войти</button></form>';
   document.body.append(auth);
   function paint(){
     const on=isCloud();$('linkBtn').hidden=!on;$('logoutBtn').hidden=!on;
@@ -163,26 +163,31 @@ if(cloudEnabled){
     $('authTitle').textContent=signup?'Создать аккаунт':'Вход в календарь';
     $('authSubmit').textContent=signup?'Зарегистрироваться':'Войти';
     const pw=auth.querySelector('input[type=password]');
-    pw.value='';pw.autocomplete=signup?'new-password':'current-password';pw.minLength=signup?MIN_PASSWORD_LENGTH:1;$('authReceipt').hidden=true;$('authReceipt').textContent='';
-    $('authInfo').textContent=info||(signup?`Пароль от ${MIN_PASSWORD_LENGTH} символов. Подтверди почту по ссылке из письма.`:'Локальные записи не переносятся автоматически.');
+    pw.value='';pw.autocomplete=signup?'new-password':'current-password';pw.minLength=signup?MIN_PASSWORD_LENGTH:1;
+    $('authInfo').textContent=info||(signup?`Логин: 3–32 символа. Пароль: от ${MIN_PASSWORD_LENGTH} символов.`:'Локальные записи не переносятся автоматически.');
     if(!auth.open)auth.showModal();
   }
   $('loginBtn').onclick=()=>openAuth('login');$('registerBtn').onclick=()=>openAuth('signup');$('closeAuth').onclick=()=>auth.close();
   auth.querySelector('form').onsubmit=async e=>{
     e.preventDefault();if(busy)return;busy=true;
-    const [email,pw]=auth.querySelectorAll('input');
+    const [login,pw]=auth.querySelectorAll('input');
     const formIntent=intent;
     $('authSubmit').disabled=true;
     try{
       if(formIntent==='signup'){
-        const callback=new URL(location.pathname,location.origin);callback.searchParams.set('confirm','1');
-        await registration.signup(email.value.trim(),pw.value,callback.href);
-        const receipt='Проверь почту: письмо со ссылкой для подтверждения регистрации.';
-        if(auth.open){
-          openAuth('login','После перехода по ссылке можно войти. Если письма нет, проверь «Спам».');
-          $('authReceipt').textContent=receipt;$('authReceipt').hidden=false;
-        }else note(receipt);
-      }else{await cloudLogin(email.value.trim(),pw.value);pw.value='';auth.close();paint();await reload();}
+        await registration.signup(login.value,pw.value);
+        pw.value='';
+        auth.close();
+        paint();
+        await reload();
+        if(canSee())note('Нам похуй на вашу почту и ваш аккаунт, добро пожаловать');
+      }else{
+        await cloudLogin(loginAddress(login.value),pw.value);
+        pw.value='';
+        auth.close();
+        paint();
+        await reload();
+      }
     }catch(e){$('authInfo').textContent=e.message;}finally{$('authSubmit').disabled=false;busy=false;}
   };
   $('logoutBtn').onclick=async()=>{if(busy)return;calendarRequest.invalidate();busy=true;verified=false;live=null;note('');paintAccess();try{await cloudLogout();}catch{}finally{busy=false;paint();await reload();}};
@@ -198,18 +203,6 @@ if(cloudEnabled){
       note('Ссылка одноразовая, действует 10 минут. В напоминаниях есть дружеский мат; их можно выключить в боте.');
     }catch(e){if(stillActive())note(e.message);}finally{b.disabled=false;}
   };paint();
-  const url=new URL(location.href);
-  if(url.searchParams.get('confirm')==='1'){
-    const code=url.searchParams.get('code'), failure=url.searchParams.get('error')||new URLSearchParams(url.hash.slice(1)).get('error');
-    history.replaceState(null,'',url.pathname);
-    if(failure){openAuth('login','Не получилось подтвердить адрес. Проверь письмо или попробуй войти.');}
-    else if(code){
-      void registration.complete(code).then(active=>{
-        paint();if(active){void reload();note('Почта подтверждена. Теперь выбери свой график.');}
-        else openAuth('login','Теперь можно войти с почтой и паролем.');
-      }).catch(()=>openAuth('login','Автовход не сработал. Попробуй войти с почтой и паролем.'));
-    }else if(!isCloud())openAuth('login','Если адрес подтверждён, войди с почтой и паролем.');
-  }
   watchCalendar(document,window,()=>isCloud()&&!busy,reload);
 }
 render();void reload();

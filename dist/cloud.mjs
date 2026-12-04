@@ -19,14 +19,13 @@ export async function request(path,{method='GET',body,bearer,prefer}={}){
 }
 export function acceptSession(value){
   if(!value?.user?.id||!value.access_token||!value.refresh_token||!value.expires_in)throw Error('Не удалось создать сессию');
-  if(!value.user.email_confirmed_at)throw Error('Сначала подтверди почту по ссылке из письма.');
   value.expires_at=Date.now()/1000+value.expires_in;
   putSession(value);
 }
 export async function cloudLogin(email,password){
   let value;
   try { value=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}}); }
-  catch(e) { if(e.code==='email_not_confirmed')throw Error('Сначала подтверди почту по ссылке из письма.'); if(e.code==='invalid_credentials')throw Error('Неверная почта или пароль.'); throw e; }
+  catch(e) { if(e.code==='invalid_credentials')throw Error('Неверный логин или пароль.'); throw e; }
   acceptSession(value);
 }
 export async function cloudLogout(){

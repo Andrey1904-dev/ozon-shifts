@@ -1,29 +1,29 @@
 export const MIN_PASSWORD_LENGTH=6;
-const key='ozon-shifts.pkce.v1';
-export function authFlow({request,accept,storage}){
+
+export function loginAddress(login){
+  const normalized=login.trim();
+  if(!/^[A-Za-z0-9_]{3,32}$/.test(normalized)){
+    throw Error('Логин: от 3 до 32 символов, только латинские буквы, цифры и _.');
+  }
+  return normalized.toLowerCase()+'@ozon-shifts.example.com';
+}
+
+export function authFlow({request,accept}){
   return {
-    async signup(email,password,redirect){
-      if(!email||typeof password!=='string'||password.length<MIN_PASSWORD_LENGTH||password.length>128)throw Error(`Пароль должен содержать от ${MIN_PASSWORD_LENGTH} до 128 символов.`);
-      const verifier=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,'0')).join('');
-      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
-      const challenge=btoa(String.fromCharCode(...digest)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-      storage.setItem(key,verifier);
-      try{
-        await request('/auth/v1/signup?redirect_to='+encodeURIComponent(redirect),{method:'POST',body:{
-          email,password,code_challenge:challenge,code_challenge_method:'s256'
-        }});
-      }catch(e){
-        storage.removeItem(key);
-        if(e.status===429)throw Error('Слишком много попыток. Попробуй чуть позже.');
-        throw Error('Не удалось зарегистрироваться. Проверь почту и пароль или попробуй войти.');
+    async signup(login,password){
+      const email=loginAddress(login);
+      if(typeof password!=='string'||password.length<MIN_PASSWORD_LENGTH||password.length>128){
+        throw Error('Пароль должен содержать от 6 до 128 символов.');
       }
-    },
-    async complete(code){
-      const verifier=storage.getItem(key);
-      if(!verifier||!code)return false;
-      storage.removeItem(key);
-      const value=await request('/auth/v1/token?grant_type=pkce',{method:'POST',body:{auth_code:code,code_verifier:verifier}});
-      accept(value);return true;
+      let session;
+      try{
+        session=await request('/auth/v1/signup',{method:'POST',body:{email,password}});
+      }catch(e){
+        if(e.code==='user_already_exists'||e.code==='email_exists')throw Error('Этот логин уже занят.');
+        if(e.status===429)throw Error('Слишком много попыток. Попробуй чуть позже.');
+        throw Error('Не удалось зарегистрироваться. Попробуй ещё раз.');
+      }
+      accept(session);
     }
   };
 }
