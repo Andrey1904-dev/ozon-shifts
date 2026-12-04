@@ -1,7 +1,7 @@
 import {defaults,TODAY,valid,validCycleLength,RATE,dayStatus,statuses,money,shiftMonth,monthDays,summary,displayDate,toDate} from './model.mjs';
 import {cloudEnabled,getSession,cloudLogin,cloudLogout,cloudMonth,cloudSetDay,cloudSetConfig,cloudLink} from './cloud.mjs';
 import {latestRequest, watchCalendar} from './calendar-refresh.mjs';
-import {authFlow} from './auth-flow.mjs';
+import {authFlow, MIN_PASSWORD_LENGTH} from './auth-flow.mjs';
 import {request,acceptSession,putSession} from './cloud.mjs';
 const $=id=>document.getElementById(id);
 const today=TODAY(), dateOpt={weekday:'long',day:'numeric',month:'long'};
@@ -150,7 +150,7 @@ if(cloudEnabled){
   area.innerHTML='<div><strong>Общий календарь</strong><p id="cloudLabel"></p></div><div class="cloudbuttons"><button id="linkBtn" type="button" class="quiet" hidden>Telegram</button><button id="logoutBtn" type="button" class="quiet" hidden>Выйти</button></div>';
   $('export').closest('footer').before(area);
   const auth=document.createElement('dialog');auth.id='authDialog';
-  auth.innerHTML='<form class="dialogbox"><div class="dhead"><h2 id="authTitle">Вход в календарь</h2><button type="button" id="closeAuth" class="quiet close" aria-label="Закрыть">×</button></div><label>Почта<input type="email" autocomplete="username" required></label><label>Пароль<input type="password" autocomplete="current-password" required maxlength="128"></label><p id="authInfo" role="status">Локальные записи не переносятся автоматически.</p><button id="authSubmit">Войти</button></form>';
+  auth.innerHTML='<form class="dialogbox"><div class="dhead"><h2 id="authTitle">Вход в календарь</h2><button type="button" id="closeAuth" class="quiet close" aria-label="Закрыть">×</button></div><label>Почта<input type="email" autocomplete="username" required></label><label>Пароль<input type="password" autocomplete="current-password" required maxlength="128"></label><p id="authReceipt" class="auth-receipt" role="status" hidden></p><p id="authInfo" role="status">Локальные записи не переносятся автоматически.</p><button id="authSubmit">Войти</button></form>';
   document.body.append(auth);
   function paint(){
     const on=isCloud();$('linkBtn').hidden=!on;$('logoutBtn').hidden=!on;
@@ -163,8 +163,8 @@ if(cloudEnabled){
     $('authTitle').textContent=signup?'Создать аккаунт':'Вход в календарь';
     $('authSubmit').textContent=signup?'Зарегистрироваться':'Войти';
     const pw=auth.querySelector('input[type=password]');
-    pw.value='';pw.autocomplete=signup?'new-password':'current-password';pw.minLength=signup?10:1;
-    $('authInfo').textContent=info||(signup?'Пароль от 10 символов. Подтверди почту по письму.':'Локальные записи не переносятся автоматически.');
+    pw.value='';pw.autocomplete=signup?'new-password':'current-password';pw.minLength=signup?MIN_PASSWORD_LENGTH:1;$('authReceipt').hidden=true;$('authReceipt').textContent='';
+    $('authInfo').textContent=info||(signup?`Пароль от ${MIN_PASSWORD_LENGTH} символов. Подтверди почту по ссылке из письма.`:'Локальные записи не переносятся автоматически.');
     if(!auth.open)auth.showModal();
   }
   $('loginBtn').onclick=()=>openAuth('login');$('registerBtn').onclick=()=>openAuth('signup');$('closeAuth').onclick=()=>auth.close();
@@ -177,7 +177,11 @@ if(cloudEnabled){
       if(formIntent==='signup'){
         const callback=new URL(location.pathname,location.origin);callback.searchParams.set('confirm','1');
         await registration.signup(email.value.trim(),pw.value,callback.href);
-        if(auth.open)openAuth('login','Проверь почту. После подтверждения адреса можно войти.');
+        const receipt='Проверь почту: письмо со ссылкой для подтверждения регистрации.';
+        if(auth.open){
+          openAuth('login','После перехода по ссылке можно войти. Если письма нет, проверь «Спам».');
+          $('authReceipt').textContent=receipt;$('authReceipt').hidden=false;
+        }else note(receipt);
       }else{await cloudLogin(email.value.trim(),pw.value);pw.value='';auth.close();paint();await reload();}
     }catch(e){$('authInfo').textContent=e.message;}finally{$('authSubmit').disabled=false;busy=false;}
   };

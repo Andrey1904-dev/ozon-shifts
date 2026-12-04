@@ -6,3 +6,5 @@ button:disabled{opacity:.55;cursor:not-allowed}.cloudbuttons{display:flex;gap:6p
 .localNotice{font-size:.875rem;color:var(--muted);max-width:70ch;margin:0 0 8px}
 
 .authgate{margin-bottom:16px}.authgate .cloudauth{display:flex;flex-wrap:wrap;gap:8px}.authgate #gateStatus{margin-bottom:0}
+
+.dialogbox .auth-receipt{padding:10px 12px;border-radius:9px;border:1px solid #a6e2d0;background:#d5f6ea;color:#085742;font-weight:720}

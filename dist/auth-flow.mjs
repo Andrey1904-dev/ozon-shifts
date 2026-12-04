@@ -1,8 +1,9 @@
+export const MIN_PASSWORD_LENGTH=6;
 const key='ozon-shifts.pkce.v1';
 export function authFlow({request,accept,storage}){
   return {
     async signup(email,password,redirect){
-      if(!email||typeof password!=='string'||password.length<10||password.length>128)throw Error('Пароль должен содержать от 10 до 128 символов.');
+      if(!email||typeof password!=='string'||password.length<MIN_PASSWORD_LENGTH||password.length>128)throw Error(`Пароль должен содержать от ${MIN_PASSWORD_LENGTH} до 128 символов.`);
       const verifier=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,'0')).join('');
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
       const challenge=btoa(String.fromCharCode(...digest)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
