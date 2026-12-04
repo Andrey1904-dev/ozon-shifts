@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101c37">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'"><title>Смены Ozon • Личный календарь</title><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./style.css">
+</head><body>
+<header class="wrap top"><a class="brand" href="./" aria-label="Смены Ozon, главная"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3.5v4m9-4v4M3.5 10h17m-12 5h2v2m3-2h2v2"/></svg></span>Смены Ozon</a><button type="button" class="quiet topbtn" id="settingsBtn" hidden>Настройки</button></header>
+<main class="wrap">
+<section class="hero authgate" id="publicGate" aria-labelledby="gateTitle"><div class="over">ЛИЧНЫЙ КАБИНЕТ</div><h1 id="gateTitle">Смены Ozon</h1><p>Чтобы увидеть смены и заработок, войди в свой аккаунт.</p><div class="cloudauth" id="authButtons" hidden><button type="button" id="loginBtn">Войти</button><button type="button" id="registerBtn" class="quiet">Создать аккаунт</button></div><p id="gateStatus" role="status">Вход и регистрация появятся после подключения базы.</p></section>
+<div id="privateView" hidden>
+<section class="hero" aria-labelledby="heading"><div class="over">ЛИЧНЫЙ ТРЕКЕР</div><h1 id="heading">Мои смены</h1><p>Планируй график и отмечай выходы.</p><span class="rate"><strong>2 000 ₽</strong> за выход</span></section>
+<section class="metrics" aria-label="Итоги месяца"><article><h2>Заработано</h2><strong id="earned">0 ₽</strong><small id="worked">0 отработано</small></article><article><h2>План за месяц</h2><strong id="forecast">0 ₽</strong><small id="planned">0 в плане</small></article></section>
+<aside id="setupHint" class="hint" hidden><div><strong>С какой даты начинается график?</strong><p>Выбери первый рабочий день пары. Дальше смены 2/2 заполнятся автоматически.</p></div><button type="button" id="setupBtn">Настроить</button></aside>
+<section class="calendar" aria-labelledby="monthLabel">
+<div class="calendarbar"><div><p class="over" id="scheduleLabel">ГРАФИК 2/2</p><h2 id="monthLabel"></h2></div><div class="monthnav"><button type="button" class="quiet" id="prev" aria-label="Предыдущий месяц">Назад</button><button type="button" class="quiet" id="next" aria-label="Следующий месяц">Дальше</button></div></div>
+<div class="week" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+<div id="days" class="daygrid" aria-label="Дни месяца"></div>
+<div class="under"><div class="legend"><span><i class="plan"></i>Смена</span><span><i class="done"></i>Отработано</span><span><i class="off"></i>Выходной</span></div><button type="button" class="quiet" id="current">Текущий месяц</button></div>
+</section>
+<section class="quick"><div><strong id="todayHeading">Сегодня</strong><p id="todayStatus"></p></div><button type="button" id="todayBtn">Отметить выход</button></section>
+<footer><span id="storage">Личный календарь · данные сайта и бота общие.</span><button type="button" class="linklike" id="export">Скачать CSV</button></footer>
+</div>
+<p id="alert" role="status" aria-live="polite"></p>
+</main>
+<dialog id="dayDialog"><form method="dialog" class="dialogbox"><div class="dhead"><div><div class="over">СМЕНА</div><h2 id="dayTitle"></h2></div><button type="submit" class="quiet close" aria-label="Закрыть">×</button></div><p id="autoInfo"></p><div class="actionlist"><button type="button" data-choice="done">Отметить, что вышел <span>+2 000 ₽</span></button><button type="button" class="secondary" data-choice="plan">Поставить смену в план</button><button type="button" class="secondary" data-choice="off">Сделать выходным</button><button type="button" class="quiet" data-choice="auto">Вернуть по графику</button></div></form></dialog>
+<dialog id="settingsDialog"><form id="scheduleForm" class="dialogbox"><div class="dhead"><div><div class="over">КАЛЕНДАРЬ</div><h2>Настройки графика</h2></div><button type="button" class="quiet close" id="closeSettings" aria-label="Закрыть">×</button></div><label>График<select id="mode"><option value="two">График 2/2</option><option value="custom">Свой повторяющийся график</option><option value="manual">Только ручной ввод</option></select></label><div id="anchorField"><label>Первый рабочий день цикла<input type="date" id="anchor" min="2000-01-01" max="2099-12-31"></label></div><div id="customFields" class="fields" hidden><label>Рабочих дней<input type="number" id="on" min="1" max="31" step="1" required value="2"></label><label>Выходных дней<input type="number" id="off" min="1" max="31" step="1" required value="2"></label></div><p id="scheduleError" role="alert" hidden></p><p>Ручные правки и отработанные смены не сбрасываются. Дни до начала цикла можно заполнить вручную.</p><button type="submit">Сохранить график</button></form></dialog>
+<script type="module" src="./app.mjs"></script>
+</body></html>

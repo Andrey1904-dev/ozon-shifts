@@ -1,0 +1,4 @@
+project_id = "ozon-shifts"
+
+[functions.ozon-shifts]
+verify_jwt = false
