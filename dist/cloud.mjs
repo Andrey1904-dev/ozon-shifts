@@ -47,7 +47,9 @@ async function session(){
       acceptSession(value);
       return value;
     }catch(error){
-      if(revision===sessionRevision)putSession(null);
+      const invalid=error.status===401||error.status===403||
+        ['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found'].includes(error.code);
+      if(invalid&&revision===sessionRevision)putSession(null);
       throw error;
     }finally{
       if(pendingRefresh?.revision===revision)pendingRefresh=null;
@@ -75,9 +77,8 @@ export async function cloudSetConfig(x){
   return rest('oz_settings?on_conflict=user_id',{method:'POST',body:{user_id:s.user.id,mode:x.mode,anchor:x.anchor||null,on_days:x.on,off_days:x.off},prefer:'resolution=merge-duplicates,return=minimal'});
 }
 export async function cloudLink(){
-  const s=await session();
   const code=[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');
   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code)))].map(x=>x.toString(16).padStart(2,'0')).join('');
-  await rest('oz_pairings',{method:'POST',body:{user_id:s.user.id,code_hash:hash}});
+  await rest('rpc/oz_issue_pairing',{method:'POST',body:{p_hash:hash}});
   return /^\w{5,32}$/.test(CLOUD.bot)?'https://t.me/'+CLOUD.bot+'?start='+code:'';
 }

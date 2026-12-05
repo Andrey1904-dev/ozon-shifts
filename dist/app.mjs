@@ -13,6 +13,8 @@ function canSee(){return isCloud()&&verified;}
 function monthReady(){return canSee()&&monthState==='ready'&&loadedMonth===month&&live!==null;}
 function paintAccess(){
   const show=canSee();
+  $('logoutBtn').hidden=!isCloud();
+  $('retryMonth').hidden=!isCloud()||monthState!=='error';
   $('export').disabled=!monthReady();
   $('todayBtn').disabled=!monthReady();
   $('settingsBtn').disabled=!monthReady();
@@ -73,13 +75,13 @@ async function reload(){
         putSession(null);verified=false;live=null;paintAccess();
         $('gateStatus').textContent='Войди снова, чтобы открыть календарь.';
       }else if(!verified){
-        $('gateStatus').textContent='Не удалось открыть календарь. Обнови страницу или попробуй позже.';
-        $('authButtons').hidden=false;
+        $('gateStatus').textContent='Не удалось открыть календарь. Повтори загрузку.';
       }else note('Не удалось обновить календарь: '+e.message);
     }
   );
 }
 function go(m){month=m;void reload();}
+$('retryMonth').onclick=()=>void reload();
 function openDay(k){
   if(busy||!monthReady())return;active=k;const x=current();
   $('dayTitle').textContent=displayDate(k,dateOpt);
@@ -147,13 +149,13 @@ $('export').onclick=()=>{
 if(cloudEnabled){
   const registration=authFlow({request,accept:acceptSession});
   const area=document.createElement('section');area.className='quick';
-  area.innerHTML='<div><strong>Общий календарь</strong><p id="cloudLabel"></p></div><div class="cloudbuttons"><button id="linkBtn" type="button" class="quiet" hidden>Telegram</button><button id="logoutBtn" type="button" class="quiet" hidden>Выйти</button></div>';
+  area.innerHTML='<div><strong>Общий календарь</strong><p id="cloudLabel"></p></div><div class="cloudbuttons"><button id="linkBtn" type="button" class="quiet" hidden>Telegram</button></div>';
   $('export').closest('footer').before(area);
   const auth=document.createElement('dialog');auth.id='authDialog';
   auth.innerHTML='<form class="dialogbox"><div class="dhead"><h2 id="authTitle">Вход в календарь</h2><button type="button" id="closeAuth" class="quiet close" aria-label="Закрыть">×</button></div><label>Логин<input type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Пароль<input type="password" autocomplete="current-password" required maxlength="128"></label><p id="authInfo" role="status">Локальные записи не переносятся автоматически.</p><button id="authSubmit">Войти</button></form>';
   document.body.append(auth);
   function paint(){
-    const on=isCloud();$('linkBtn').hidden=!on;$('logoutBtn').hidden=!on;
+    const on=isCloud();$('linkBtn').hidden=!on;
     $('gateStatus').textContent=on?'Открываем твой календарь…':'График и статистика закрыты без входа.';paintAccess();
     $('cloudLabel').textContent=on?'Выполнен вход':'Войди, чтобы связать сайт с ботом';
   }
@@ -179,18 +181,22 @@ if(cloudEnabled){
         pw.value='';
         auth.close();
         paint();
-        await reload();
-        if(canSee())note('Нам похуй на вашу почту и ваш аккаунт, добро пожаловать');
+        const account=getSession().user.id;
+        void reload().then(()=>{
+          if(monthReady()&&getSession()?.user.id===account){
+            note('Нам похуй на вашу почту и ваш аккаунт, добро пожаловать');
+          }
+        });
       }else{
         await cloudLogin(loginAddress(login.value),pw.value);
         pw.value='';
         auth.close();
         paint();
-        await reload();
+        void reload();
       }
     }catch(e){$('authInfo').textContent=e.message;}finally{$('authSubmit').disabled=false;busy=false;}
   };
-  $('logoutBtn').onclick=async()=>{if(busy)return;calendarRequest.invalidate();busy=true;verified=false;live=null;note('');paintAccess();try{await cloudLogout();}catch{}finally{busy=false;paint();await reload();}};
+  $('logoutBtn').onclick=async()=>{if(busy)return;calendarRequest.invalidate();verified=false;live=null;monthState='idle';note('');const logout=cloudLogout();paint();try{await logout;}catch{}};
   $('linkBtn').onclick=async()=>{
     const b=$('linkBtn'),user=getSession()?.user.id;
     b.disabled=true;const old=$('cloudPair');old?.remove();

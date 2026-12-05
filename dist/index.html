@@ -6,6 +6,10 @@
 <header class="wrap top"><a class="brand" href="./" aria-label="Смены Ozon, главная"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3.5v4m9-4v4M3.5 10h17m-12 5h2v2m3-2h2v2"/></svg></span>Смены Ozon</a><button type="button" class="quiet topbtn" id="settingsBtn" hidden>Настройки</button></header>
 <main class="wrap">
 <section class="hero authgate" id="publicGate" aria-labelledby="gateTitle"><div class="over">ЛИЧНЫЙ КАБИНЕТ</div><h1 id="gateTitle">Смены Ozon</h1><p>Чтобы увидеть смены и заработок, войди в свой аккаунт.</p><div class="cloudauth" id="authButtons" hidden><button type="button" id="loginBtn">Войти</button><button type="button" id="registerBtn" class="quiet">Создать аккаунт</button></div><p id="gateStatus" role="status">Вход и регистрация появятся после подключения базы.</p></section>
+<div class="sessionActions">
+<button type="button" class="quiet" id="logoutBtn" hidden>Выйти</button>
+<button type="button" class="quiet" id="retryMonth" hidden>Повторить загрузку</button>
+</div>
 <div id="privateView" hidden>
 <section class="hero" aria-labelledby="heading"><div class="over">ЛИЧНЫЙ ТРЕКЕР</div><h1 id="heading">Мои смены</h1><p>Планируй график и отмечай выходы.</p><span class="rate"><strong>2 000 ₽</strong> за выход</span></section>
 <section class="metrics" aria-label="Итоги месяца"><article><h2>Заработано</h2><strong id="earned">0 ₽</strong><small id="worked">0 отработано</small></article><article><h2>План за месяц</h2><strong id="forecast">0 ₽</strong><small id="planned">0 в плане</small></article></section>

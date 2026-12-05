@@ -6,3 +6,6 @@ button:disabled{opacity:.55;cursor:not-allowed}.cloudbuttons{display:flex;gap:6p
 .localNotice{font-size:.875rem;color:var(--muted);max-width:70ch;margin:0 0 8px}
 
 .authgate{margin-bottom:16px}.authgate .cloudauth{display:flex;flex-wrap:wrap;gap:8px}.authgate #gateStatus{margin-bottom:0}
+.sessionActions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.sessionActions:not(:has(button:not([hidden]))){display:none}
+#alert,#gateStatus,#authInfo,#autoInfo{overflow-wrap:anywhere}

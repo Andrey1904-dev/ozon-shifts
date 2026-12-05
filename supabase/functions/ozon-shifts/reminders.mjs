@@ -152,8 +152,12 @@ export function textFor(index,day){
   if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid reminder index');
   return lines[n%lines.length]+'\n\n📦 Завтра смена, '+displayDate(day,{weekday:'short',day:'numeric',month:'long'})+'.';
 }
-export async function runReminders({day,list,lookup,claim,send,report=()=>{}}){
-  let sent=0, failed=0, offset=0;
+// Keep a bounded retry inside the existing Cron request window.
+const MAX_RETRY_WAIT_MS=15000;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+export async function runReminders({day,list,lookup,claim,send,stillLinked,wait=delay,report=()=>{}}){
+  let sent=0, failed=0, offset=0, retryBudget=MAX_RETRY_WAIT_MS;
   while(true){
     const users=await list(offset);
     if(!users.length)break;
@@ -163,8 +167,21 @@ export async function runReminders({day,list,lookup,claim,send,report=()=>{}}){
         if(dayStatus(day,config??defaults(),overrides)!=='plan')continue;
         const slot=await claim(user.user_id,day);
         if(slot==null)continue;
-        // Never retry automatically after claiming: a network timeout may follow successful Telegram delivery.
-        await send(user.tg_user_id,textFor(slot,day));
+        const text=textFor(slot,day);
+        try{
+          await send(user.tg_user_id,text);
+        }catch(error){
+          // Only an explicit rate limit with a valid delay proves non-delivery.
+          const seconds=error.retryAfter;
+          if(!Number.isSafeInteger(seconds)||seconds<1||!stillLinked)throw error;
+          const waitMs=seconds*1000;
+          if(waitMs>retryBudget)throw error;
+          retryBudget-=waitMs;
+          await wait(waitMs);
+          const latest=await lookup(user.user_id,day);
+          if(dayStatus(day,latest.config??defaults(),latest.overrides)!=='plan'||!await stillLinked(user))continue;
+          await send(user.tg_user_id,text);
+        }
         sent++;
       }catch{failed++;report();}
     }

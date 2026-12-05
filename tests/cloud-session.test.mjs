@@ -33,3 +33,28 @@ test('a refresh in flight cannot restore an account after logout', {skip:!cloudE
     delete globalThis.sessionStorage;
   }
 });
+
+test('temporary token refresh errors preserve the session; revoked refresh tokens clear it', async()=>{
+  const storage=new Map();
+  const originalFetch=globalThis.fetch;
+  globalThis.sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  const month=()=>cloudMonth('2026-12','2026-12-01','2026-12-31');
+  try{
+    acceptSession({user:{id:'fixture'},access_token:'old',refresh_token:'fixture',expires_in:1});
+    globalThis.fetch=async()=>{throw new TypeError('Offline');};
+    await assert.rejects(month(),/Offline/);
+    assert.equal(getSession().access_token,'old');
+    globalThis.fetch=async url=>url.includes('grant_type=refresh_token')
+      ?Response.json({user:{id:'fixture'},access_token:'new',refresh_token:'fixture',expires_in:3600})
+      :Response.json([]);
+    await month();
+    assert.equal(getSession().access_token,'new');
+    acceptSession({user:{id:'fixture'},access_token:'old',refresh_token:'fixture',expires_in:1});
+    globalThis.fetch=async()=>Response.json({error_code:'refresh_token_not_found'},{status:400});
+    await assert.rejects(month());
+    assert.equal(getSession(),null);
+  }finally{
+    globalThis.fetch=originalFetch;
+    delete globalThis.sessionStorage;
+  }
+});

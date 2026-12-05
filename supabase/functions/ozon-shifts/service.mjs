@@ -13,13 +13,19 @@ function connect({url,key,token}){
   }
   async function tg(method,body){
     const r=await fetch('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    const result=await r.json();if(!r.ok||!result.ok)throw Error('Telegram request failed');
+    const result=await r.json();
+    if(r.status===429||result.error_code===429){
+      const error=Error('Telegram rate limit');
+      error.retryAfter=result.parameters?.retry_after;
+      throw error;
+    }
+    if(!r.ok||!result.ok)throw Error('Telegram request failed');
   }
   const db={
     pair:(hash,id)=>dbreq('rpc/oz_consume_pairing',{method:'POST',body:{p_hash:hash,p_tg:id}}),
     async user(id){const rows=await dbreq('oz_links?select=user_id&tg_user_id=eq.'+id);return rows[0]?.user_id;},
     toggle:(id,enabled)=>dbreq('oz_links?tg_user_id=eq.'+id,{method:'PATCH',body:{reminders_enabled:enabled}}),
-    unlink:id=>dbreq('oz_links?tg_user_id=eq.'+id,{method:'DELETE'}),
+    unlink:id=>dbreq('rpc/oz_unlink_telegram',{method:'POST',body:{p_tg:id}}),
     async month(id,m){
       const list=monthDays(m), user=encodeURIComponent(id);
       const [settings,days]=await Promise.all([
@@ -45,6 +51,11 @@ export async function reminderHandler(day,config){
     list:offset=>dbreq('oz_links?select=tg_user_id,user_id&reminders_enabled=eq.true&order=tg_user_id.asc&limit=100&offset='+offset),
     lookup:(id,d)=>db.month(id,d.slice(0,7)),
     claim:(id,d)=>dbreq('rpc/oz_claim_reminder',{method:'POST',body:{p_uid:id,p_day:d}}),
+    async stillLinked(user){
+      const rows=await dbreq('oz_links?select=tg_user_id&reminders_enabled=eq.true'
+        +'&user_id=eq.'+encodeURIComponent(user.user_id)+'&tg_user_id=eq.'+user.tg_user_id);
+      return rows.length===1;
+    },
     send:(id,text)=>tg('sendMessage',{chat_id:id,text}),
     report:()=>console.warn('Ozon shift reminder failed without exposing account or message data')
   });

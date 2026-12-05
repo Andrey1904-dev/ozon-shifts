@@ -51,3 +51,46 @@ test('an earlier calendar snapshot cannot force a send after the final claim dec
   assert.equal(claims,1);
   assert.deepEqual(result,{sent:0,failed:0});
 });
+
+test('a concurrent run cannot duplicate a 429 retry; changes during retry_after cancel it',async()=>{
+  for(const change of ['none','day-off','disabled']){
+    const day='2026-12-05';
+    let claimed=false,allowed=true,planned=true,calls=0,waits=[];
+    let release,waiting;
+    const sleeping=new Promise(resolve=>{release=resolve;});
+    const started=new Promise(resolve=>{waiting=resolve;});
+    const options={
+      day,list:async o=>o?[]:[{user_id:'u',tg_user_id:7}],
+      lookup:async()=>({config:{mode:'manual'},overrides:{[day]:planned?'plan':'off'}}),
+      stillLinked:async()=>allowed,
+      claim:async()=>{if(claimed)return null;claimed=true;return 0;},
+      wait:async ms=>{waits.push(ms);waiting();await sleeping;},
+      send:async()=>{if(++calls===1)throw Object.assign(Error('Rate limit'),{retryAfter:3});}
+    };
+    const first=runReminders(options);
+    await started;
+    assert.equal(calls,1);
+    assert.deepEqual(await runReminders(options),{sent:0,failed:0});
+    if(change==='day-off')planned=false;
+    if(change==='disabled')allowed=false;
+    release();
+    assert.deepEqual(await first,{sent:change==='none'?1:0,failed:0});
+    assert.equal(calls,change==='none'?2:1);
+    assert.deepEqual(waits,[3000]);
+  }
+});
+
+test('429 retry is bounded by one repeat and the request delay budget',async()=>{
+  for(const [retryAfter,expected] of [[1,2],[60,1]]){
+    let calls=0;
+    const day='2026-12-05';
+    const result=await runReminders({
+      day,list:async o=>o?[]:[{user_id:'u',tg_user_id:7}],
+      lookup:async()=>({config:{mode:'manual'},overrides:{[day]:'plan'}}),
+      stillLinked:async()=>true,claim:async()=>0,wait:async()=>{},
+      send:async()=>{calls++;throw Object.assign(Error('Rate limit'),{retryAfter});}
+    });
+    assert.equal(calls,expected);
+    assert.deepEqual(result,{sent:0,failed:1});
+  }
+});

@@ -17,7 +17,7 @@ test('slow month, network failure, stale response, retry and logout keep totals 
   const answer=(requests,day=TODAY())=>requests.forEach(x=>x.resolve(new Response(JSON.stringify(x.url.includes('oz_settings')?[{mode:'manual',anchor:null,on_days:2,off_days:2}]:[{day,status:'done'}]))));
   try{
     await import('../dist/app.mjs');await tick();
-    assert.equal(get('gateStatus').textContent,'Загрузка…');assert.equal(get('export').disabled,true);
+    assert.equal(get('gateStatus').textContent,'Загрузка…');assert.equal(get('logoutBtn').hidden,false);assert.equal(get('export').disabled,true);
     answer(pending.splice(0));await tick();
     assert.equal(get('forecast').textContent.includes('2'),true);assert.equal(get('export').disabled,false);
     get('next').onclick();await tick();
@@ -28,6 +28,12 @@ test('slow month, network failure, stale response, retry and logout keep totals 
     const failing=pending.splice(0);failing[0].reject(new TypeError('Network unavailable'));failing[1].resolve(new Response('[]'));await tick();
     assert.equal(get('forecast').textContent,'Не удалось загрузить');assert.equal(get('export').disabled,true);
     answer(stale);await tick();assert.equal(get('forecast').textContent,'Не удалось загрузить');assert.equal(get('export').disabled,true);
+    assert.equal(get('retryMonth').hidden,false);
+    get('retryMonth').onclick();await tick();
+    const retry=pending.splice(0);
+    assert.equal(retry.find(x=>x.url.includes('oz_shifts')).url,failing.find(x=>x.url.includes('oz_shifts')).url);
+    answer(retry);await tick();
+    assert.equal(get('retryMonth').hidden,true);
     get('current').onclick();await tick();answer(pending.splice(0));await tick();
     assert.equal(get('export').disabled,false);assert.equal(get('earned').textContent.includes('2'),true);
     get('next').onclick();await tick();const beforeLogout=pending.splice(0);
