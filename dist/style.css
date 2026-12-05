@@ -9,3 +9,4 @@ button:disabled{opacity:.55;cursor:not-allowed}.cloudbuttons{display:flex;gap:6p
 .sessionActions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .sessionActions:not(:has(button:not([hidden]))){display:none}
 #alert,#gateStatus,#authInfo,#autoInfo{overflow-wrap:anywhere}
+.auth-comic{display:block;width:100%;height:auto;margin-top:16px;border-radius:12px}
